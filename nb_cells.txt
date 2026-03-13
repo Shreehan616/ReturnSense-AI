@@ -1,0 +1,228 @@
+CELL 1:
+!pip install pandas scikit-learn sentence-transformers
+
+CELL 2:
+!mkdir modules
+!mkdir data
+
+CELL 3:
+!ls
+
+CELL 4:
+%%writefile modules/preprocess.py
+
+import pandas as pd
+
+def load_reviews(file_path):
+
+    df = pd.read_csv(file_path)
+
+    # rename dataset columns to match pipeline
+    df = df.rename(columns={
+        "clean_text": "review",
+        "category": "rating"
+    })
+
+    # remove empty rows
+    df = df.dropna(subset=["review"])
+
+    # ensure review is string
+    df["review"] = df["review"].astype(str)
+
+    return df
+
+
+def filter_negative_reviews(df):
+
+    negative = df[df["rating"] == -1]
+
+    return negative["review"].tolist()
+
+CELL 5:
+%%writefile modules/clustering.py
+
+from sentence_transformers import SentenceTransformer
+from sklearn.cluster import KMeans
+
+model = SentenceTransformer("all-MiniLM-L6-v2")
+
+def create_embeddings(reviews):
+
+    embeddings = model.encode(reviews)
+
+    return embeddings
+
+
+def cluster_reviews(embeddings, k=5):
+
+    kmeans = KMeans(n_clusters=k)
+
+    labels = kmeans.fit_predict(embeddings)
+
+    return labels
+
+CELL 6:
+%%writefile modules/issue_classifier.py
+
+def classify_issue(review):
+
+    review = review.lower()
+
+    if "battery" in review or "charging" in review:
+        return "Battery problem"
+
+    elif "delivery" in review or "late" in review:
+        return "Delivery delay"
+
+    elif "damage" in review or "broken" in review:
+        return "Packaging damage"
+
+    elif "quality" in review or "build" in review:
+        return "Quality issue"
+
+    elif "wrong" in review or "color" in review:
+        return "Listing mismatch"
+
+    elif "bluetooth" in review or "disconnect" in review:
+        return "Connectivity issue"
+
+    else:
+        return "Other"
+
+CELL 7:
+from modules.preprocess import *
+from modules.clustering import *
+from modules.issue_classifier import *
+import json
+from collections import Counter
+import pandas as pd
+
+CELL 8:
+from google.colab import files
+
+def analyze_reviews(review_file):
+
+    df = load_reviews(review_file)
+
+    reviews = filter_negative_reviews(df)
+
+    embeddings = create_embeddings(reviews)
+
+    labels = cluster_reviews(embeddings)
+
+    issues = [classify_issue(r) for r in reviews]
+
+    from collections import Counter
+    counts = Counter(issues)
+
+    total = sum(counts.values())
+
+    stats = {k: round(v*100/total,2) for k,v in counts.items()}
+
+    import pandas as pd
+
+    result_df = pd.DataFrame(list(stats.items()), columns=["issue_type","percentage"])
+
+    # save dataset
+    result_df.to_csv("analysis_results.csv", index=False)
+
+    print("Dataset created successfully!")
+
+    # AUTO DOWNLOAD (one click)
+    files.download("analysis_results.csv")
+
+    return result_df
+
+CELL 9:
+from google.colab import files
+files.upload()
+
+CELL 10:
+!mv twitter_reviews.csv data/twitter_reviews.csv
+
+CELL 11:
+!mv Twitter_Data.csv data/
+
+
+CELL 12:
+!ls
+
+CELL 13:
+from google.colab import files
+files.upload()
+
+CELL 14:
+!mv Twitter_Data.csv data/
+
+CELL 15:
+!ls data
+
+CELL 16:
+analyze_reviews("data/Twitter_Data.csv")
+
+CELL 17:
+from google.colab import drive
+drive.mount('/content/drive')
+
+CELL 18:
+result_df = analyze_reviews("data/Twitter_Data.csv")
+
+CELL 19:
+result_df.to_csv("/content/drive/MyDrive/analysis_results.csv", index=False)
+
+CELL 20:
+!ls /content/drive/MyDrive
+
+CELL 21:
+from google.colab import files
+
+def analyze_reviews(review_file):
+
+    df = load_reviews(review_file)
+
+    reviews = filter_negative_reviews(df)
+
+    embeddings = create_embeddings(reviews)
+
+    labels = cluster_reviews(embeddings)
+
+    issues = [classify_issue(r) for r in reviews]
+
+    from collections import Counter
+    counts = Counter(issues)
+
+    total = sum(counts.values())
+
+    stats = {k: round(v*100/total,2) for k,v in counts.items()}
+
+    import pandas as pd
+
+    result_df = pd.DataFrame(list(stats.items()), columns=["issue_type","percentage"])
+
+    # Save CSV dataset
+    result_df.to_csv("analysis_results.csv", index=False)
+
+    # Save JSON dataset
+    result_df.to_json("analysis_results.json", orient="records", indent=4)
+
+    print("Dataset created successfully!")
+
+    # Auto download both files
+    files.download("analysis_results.csv")
+    files.download("analysis_results.json")
+
+    return result_df
+
+CELL 22:
+⚠️ TEAM INSTRUCTION
+
+Run all cells up to the next command.
+
+When you execute the line below, the AI analysis will run and the final dataset
+`analysis_results.csv` will automatically download to your computer.
+
+You do NOT need to run any other commands.
+
+CELL 23:
+# ▶ Run this line to generate and automatically download the dataset
+analyze_reviews("data/Twitter_Data.csv")
